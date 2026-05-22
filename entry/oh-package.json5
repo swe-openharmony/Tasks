@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Tasks to-do app for HarmonyOS",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {}
+}
