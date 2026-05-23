@@ -1,14 +1,4 @@
-// ====================================================================
-// Page: Index (Tasks L0 Home — My Tasks empty state)
-// Android baseline: D:/OH-Appforge/_doc_screenshots_v2/Tasks/L0_home.png
-// Layout contract:
-//   - Top bar: "My Tasks" (blue) + gear ⚙ (right)
-//   - Center empty state: gray inbox icon + "There are no tasks here."
-//   - Bottom toolbar (lavender): ≡ (drawer) | 🔍 search | ⇅ sort | 🎤 voice
-//     | ⋮ overflow ............ FAB '+' (blue)
-// Navigation:
-//   - FAB '+' tap → TaskEditorPage (new task)
-// ====================================================================
+// Page: Index
 
 import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';

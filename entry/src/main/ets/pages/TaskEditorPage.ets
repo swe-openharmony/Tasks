@@ -1,31 +1,4 @@
-// ====================================================================
 // Page: TaskEditorPage
-// App: Tasks (org.tasks)
-// Android baseline screenshot:
-//   - D:/OH-Appforge/_doc_screenshots_v2/Tasks/L1_2_task_edit.png
-// Android view tree:
-//   - D:/OH-Appforge/_doc_screenshots_v2/Tasks/L1_2_task_edit.xml
-// Layout contract (from Android view.xml + screenshot):
-//   - Top zone: floppy 'Save' icon button (~22dp), no title text in top bar
-//   - Below: a long vertical list of compose rows, each ~169dp tall with
-//     icon column [12..138] (~63dp) on the left, text/control area starting ~191px
-//   - Row order (top → bottom):
-//       1. Task name (checkbox icon + EditText "Task name")
-//       2. No start date (clipboard-clock icon + TextView)
-//       3. No due date (clock icon + TextView)
-//       4. Does not repeat (loop icon + TextView)
-//       5. Priority (flag icon + label + 4 radio circles 0..3)
-//       6. Default list (list icon + chip "Default list")
-//       7. Add tags (tag icon + TextView)
-//       8. Add subtask (subtask icon + TextView)
-//       9. Enable reminders (bell icon + red TextView + subline disabled msg)
-//      10. Description (lines icon + EditText "Description")
-//      11. Add location (pin icon + TextView)
-//      12. Add attachment (paperclip icon + TextView)
-// Mock data (per Batch B brief):
-//   title "Review pull request", description "Check changes in #1234...",
-//   due "Tomorrow", priority "High", list "Inbox"
-// ====================================================================
 
 import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -105,7 +78,7 @@ struct TaskEditorPage {
       Blank().layoutWeight(1)
         .onClick(() => console.info('TODO: collapse keyboard'));
 
-      // Overflow menu icon (Android baseline shows action bar overflow as touch target)
+      // Overflow menu icon
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         Text('⋮').fontSize(22).fontColor('#1F1F1F');
       }
