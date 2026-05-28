@@ -2,14 +2,29 @@
 
 import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TasksStore } from '../common/TasksStore';
 
 const TAG = 'TasksIndex';
 
 @Entry
 @Component
 struct Index {
+  @State private tasks: string[] = [];
+
   aboutToAppear(): void {
-    hilog.info(0x0000, TAG, 'Tasks L0 home mounted');
+    this.reload();
+  }
+
+  onPageShow(): void {
+    this.reload();   // reflect tasks created in the editor on return
+  }
+
+  private async reload(): Promise<void> {
+    try {
+      this.tasks = await TasksStore.load(this);
+    } catch (e) {
+      hilog.error(0x0000, TAG, 'load failed: %{public}s', String(e));
+    }
   }
 
   @Builder
@@ -17,58 +32,52 @@ struct Index {
     Row() {
       Text('My Tasks').fontSize(22).fontWeight(FontWeight.Medium).fontColor('#1E88E5')
         .layoutWeight(1).margin({ left: 16 });
-      Text('⚙').fontSize(22).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: settings'));
+      Text('⚙').fontSize(22).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center);
     }
     .width('100%').height(56).alignItems(VerticalAlign.Center).backgroundColor('#FFFFFF');
   }
 
   @Builder
-  private EmptyState() {
-    Column() {
-      // Inbox glyph (gray square stylized as Text)
-      Text('▭').fontSize(96).fontColor('#BBBBBB').margin({ bottom: 8 });
-      Text('There are no tasks here.').fontSize(18).fontColor('#444444');
-    }
-    .width('100%').layoutWeight(1)
-    .justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center);
-  }
-
-  @Builder
   private BottomBar() {
     Row() {
-      Text('≡').fontSize(22).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: drawer'));
-      Text('🔍').fontSize(20).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: search'));
-      Text('⇅').fontSize(22).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: sort'));
-      Text('🎤').fontSize(20).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: voice'));
-      Text('⋮').fontSize(22).fontColor('#1F1F1F').width(40).height(48).textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: overflow'));
+      Text('≡').fontSize(22).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center);
+      Text('🔍').fontSize(20).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center);
+      Text('⇅').fontSize(22).fontColor('#1F1F1F').width(48).height(48).textAlign(TextAlign.Center);
       Blank().layoutWeight(1);
       Button({ type: ButtonType.Normal, stateEffect: true }) {
         Text('+').fontSize(28).fontColor('#FFFFFF');
       }
-      .width(60).height(60).borderRadius(16).backgroundColor('#1E88E5')
-      .margin({ right: 16 })
+      .width(60).height(60).borderRadius(16).backgroundColor('#1E88E5').margin({ right: 16 })
       .accessibilityText('Add task')
       .onClick(() => {
         hilog.info(0x0000, TAG, 'FAB → TaskEditorPage');
         router.pushUrl({ url: 'pages/TaskEditorPage' });
       });
     }
-    .width('100%').height(76)
-    .padding({ left: 4 })
-    .alignItems(VerticalAlign.Center)
-    .backgroundColor('#EFEAF5');
+    .width('100%').height(76).padding({ left: 4 }).alignItems(VerticalAlign.Center).backgroundColor('#EFEAF5');
   }
 
   build() {
     Column() {
       this.TopBar();
-      this.EmptyState();
+      if (this.tasks.length === 0) {
+        Column() {
+          Text('▭').fontSize(96).fontColor('#BBBBBB').margin({ bottom: 8 });
+          Text('There are no tasks here.').fontSize(18).fontColor('#444444');
+        }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center);
+      } else {
+        List() {
+          ForEach(this.tasks, (t: string, i: number) => {
+            ListItem() {
+              Row() {
+                Column().width(24).height(24).border({ width: 2, color: '#1A73E8', radius: 4 }).margin({ left: 16, right: 16 });
+                Text(t).fontSize(16).fontColor('#1F1F1F').layoutWeight(1);
+              }.width('100%').height(64).alignItems(VerticalAlign.Center)
+                .border({ width: { bottom: 0.5 }, color: '#EEEEEE' });
+            }
+          }, (t: string, i: number) => `${i}_${t}`);
+        }.layoutWeight(1).width('100%');
+      }
       this.BottomBar();
     }
     .width('100%').height('100%').backgroundColor('#FFFFFF');
