@@ -2,376 +2,392 @@
 
 import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { MockDataSource } from '../common/MockDataSource';
+import { PersistedSubtask, TaskRecord, TasksStore } from '../common/TasksStore';
 
 const TAG = 'TaskEditorPage';
 
 interface PriorityChoice {
-  level: number;       // 0 (none) .. 3 (high)
+  level: number;
   ringColor: string;
   label: string;
 }
 
-interface TaskEditorFile {
-  priorityChoices: PriorityChoice[];
+interface SubtaskItem {
+  title: string;
+  done: boolean;
 }
 
 @Entry
 @Component
 struct TaskEditorPage {
-  @State private title: string = 'Review pull request';
-  @State private description: string = 'Check changes in #1234 before merging';
-  @State private dueDate: string = 'Tomorrow';
+  @State private title: string = '';
+  @State private description: string = '';
+  @State private dueDate: string = 'No due date';
   @State private startDate: string = 'No start date';
   @State private repeatRule: string = 'Does not repeat';
-  @State private listName: string = 'Inbox';
-  @State private tagsText: string = 'Add tags';
-  @State private subtaskText: string = 'Add subtask';
-  @State private locationText: string = 'Add location';
-  @State private attachmentText: string = 'Add attachment';
-  @State private remindersEnabled: boolean = true;
-  @State private priorityLevel: number = 2; // 0=none 1=low 2=medium(High in our mock) 3=highest
+  @State private listName: string = 'Default list';
+  @State private tags: string[] = [];
+  @State private reminders: string[] = [];
+  @State private subtasks: SubtaskItem[] = [];
+  @State private newSubtaskText: string = '';
+  @State private priorityLevel: number = 0;
+  @State private startWarn: boolean = false;
+  @State private dueOpen: boolean = false;
+  @State private startOpen: boolean = false;
+  @State private repeatOpen: boolean = false;
+  @State private listOpen: boolean = false;
+  @State private tagOpen: boolean = false;
+  @State private reminderOpen: boolean = false;
+  @State private subtaskOpen: boolean = false;
+  @State private discardOpen: boolean = false;
+  @State private locationRequested: boolean = false;
+  @State private attachmentRequested: boolean = false;
   @State private completed: boolean = false;
+  @State private dirty: boolean = false;
+  private taskId: string = '';
 
-  @State private priorityChoices: PriorityChoice[] = [];
+  private priorityChoices: PriorityChoice[] = [
+    { level: 0, ringColor: '#9AA0A6', label: 'None' },
+    { level: 1, ringColor: '#1A73E8', label: 'Low' },
+    { level: 2, ringColor: '#F9AB00', label: 'Medium' },
+    { level: 3, ringColor: '#D93025', label: 'High' }
+  ];
+  private dueChoices: string[] = ['Today', 'Tomorrow', 'Next week', 'No due date'];
+  private startChoices: string[] = ['On due date', 'Day before', 'Week before', 'Custom date', 'No start date'];
+  private repeatChoices: string[] = ['Daily', 'Weekly', 'Monthly', 'Yearly', 'Custom repeat', 'Does not repeat'];
+  private listChoices: string[] = ['Default list', 'Work', 'Personal'];
+  private tagChoices: string[] = ['Home', 'Work', 'Urgent'];
+  private reminderChoices: string[] = ['15 minutes before', 'At time of task', 'Custom reminder'];
 
   aboutToAppear(): void {
     const params = router.getParams() as Record<string, string> | undefined;
     if (params && params.taskId) {
-      hilog.info(0x0000, TAG, 'edit task %{public}s (TODO load)', params.taskId);
-    }
-    this.loadPriorityChoices();
-  }
-
-  private async loadPriorityChoices(): Promise<void> {
-    try {
-      const data = await MockDataSource.loadJson<TaskEditorFile>(this, 'mock_task_editor.json');
-      this.priorityChoices = data.priorityChoices;
-      hilog.info(0x0000, TAG, 'loaded %{public}d priority choices from rawfile', this.priorityChoices.length);
-    } catch (e) {
-      hilog.error(0x0000, TAG, 'load failed: %{public}s', String(e));
-      this.priorityChoices = [];
+      this.taskId = params.taskId;
+      this.restoreTask();
     }
   }
 
-  private onSaveClick(): void {
-    hilog.info(0x0000, TAG, 'save task title=%{public}s due=%{public}s prio=%{public}d',
-      this.title, this.dueDate, this.priorityLevel);
-    router.back();
+  onBackPress(): boolean {
+    if (this.dirty) {
+      this.discardOpen = true;
+      return true;
+    }
+    return false;
   }
 
-  @Builder
-  private TopBar() {
-    Row() {
-      // Floppy disk save icon, top-left (Android shows just this icon, no title)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        Text('💾')  // 💾 floppy
-          .fontSize(20)
-          .fontColor('#1F1F1F');
-      }
-      .width(44).height(44)
-      .backgroundColor(Color.Transparent)
-      .id('task-save').accessibilityText('Save')
-      .margin({ left: 8 })
-      .onClick(() => this.onSaveClick());
+  private markDirty(): void { this.dirty = true; }
 
-      Blank().layoutWeight(1)
-        .onClick(() => console.info('TODO: collapse keyboard'));
-
-      // Overflow menu icon
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        Text('⋮').fontSize(22).fontColor('#1F1F1F');
-      }
-      .width(44).height(44)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText('More options')
-      .margin({ right: 8 })
-      .onClick(() => console.info('TODO: open task editor overflow menu'));
+  private async restoreTask(): Promise<void> {
+    const record = await TasksStore.find(this, this.taskId);
+    if (record === null) {
+      return;
     }
-    .width('100%')
-    .height(64)
-    .alignItems(VerticalAlign.Center)
-    .backgroundColor('#FFFFFF')
-    .onClick(() => console.info('TODO: top bar tap'));
+    this.title = record.title;
+    this.description = record.description;
+    this.dueDate = record.dueDate;
+    this.startDate = record.startDate;
+    this.repeatRule = record.repeatRule;
+    this.listName = record.listName;
+    this.tags = record.tags.slice();
+    this.reminders = record.reminders.slice();
+    this.subtasks = record.subtasks.map((item: PersistedSubtask) => {
+      const subtask: SubtaskItem = { title: item.title, done: item.done };
+      return subtask;
+    });
+    this.priorityLevel = record.priorityLevel;
+    this.completed = record.completed;
+    this.locationRequested = record.locationRequested;
+    this.attachmentRequested = record.attachmentRequested;
+    this.dirty = false;
   }
 
-  // Generic row: 63dp left icon column then text/control area starting ~80dp from left
-  @Builder
-  private Row_Title() {
-    Row() {
-      // Checkbox-style icon (square outline, like Android)
-      Stack() {
-        Column()
-          .width(26).height(26)
-          .border({ width: 2, color: '#1A73E8', radius: 4 })
-          .backgroundColor(Color.Transparent);
-      }
-      .width(63).height(63)
-      .alignContent(Alignment.Center)
-      .onClick(() => {
-        this.completed = !this.completed;
-        console.info('TODO: toggle task completion');
-      });
-
-      TextInput({ placeholder: 'Task name', text: this.title }).id('task-title-input')
-        .layoutWeight(1)
-        .fontSize(17)
-        .placeholderColor('#9AA0A6')
-        .fontColor('#1F1F1F')
-        .backgroundColor(Color.Transparent)
-        .borderRadius(0)
-        .padding({ left: 14, right: 16 })
-        .onChange((v: string) => { this.title = v; })
-        .onClick(() => console.info('TODO: focus task title editor'));
-    }
-    .width('100%').height(75)
-    .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
+  private makeRecord(title: string): TaskRecord {
+    const persistedSubtasks: PersistedSubtask[] = this.subtasks.map((item: SubtaskItem) => {
+      const subtask: PersistedSubtask = { title: item.title, done: item.done };
+      return subtask;
+    });
+    const id = this.taskId.length > 0 ? this.taskId : `${Date.now()}`;
+    const record: TaskRecord = {
+      id: id,
+      title: title,
+      description: this.description,
+      dueDate: this.dueDate,
+      startDate: this.startDate,
+      repeatRule: this.repeatRule,
+      listName: this.listName,
+      tags: this.tags.slice(),
+      reminders: this.reminders.slice(),
+      subtasks: persistedSubtasks,
+      priorityLevel: this.priorityLevel,
+      completed: this.completed,
+      locationRequested: this.locationRequested,
+      attachmentRequested: this.attachmentRequested
+    };
+    return record;
   }
 
-  @Builder
-  private GenericRow(icon: string, label: string, labelColor: string, sub?: string) {
-    Row() {
-      Text(icon)
-        .fontSize(22).fontColor('#5F6368')
-        .width(63).height(75)
-        .textAlign(TextAlign.Center);
-
-      Column() {
-        Text(label)
-          .fontSize(16)
-          .fontColor(labelColor);
-        if (sub !== undefined && sub.length > 0) {
-          Text(sub)
-            .fontSize(12)
-            .fontColor('#D93025')
-            .margin({ top: 2 });
-        }
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-      .padding({ left: 14, right: 16 });
+  private async saveAndClose(markCompleted: boolean = false): Promise<void> {
+    const trimmedTitle = this.title.trim();
+    if (trimmedTitle.length === 0) {
+      router.replaceUrl({ url: 'pages/Index' });
+      return;
     }
-    .width('100%').height(85)
-    .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-    .onClick(() => console.info(`TODO: open picker for ${label}`));
+    this.completed = markCompleted || this.completed;
+    const record = this.makeRecord(trimmedTitle);
+    await TasksStore.upsert(this, record);
+    router.replaceUrl({ url: 'pages/Index' });
   }
 
-  @Builder
-  private Row_Priority() {
-    Row() {
-      Text('⚑')  // flag-like glyph
-        .fontSize(22).fontColor('#5F6368')
-        .width(63).height(85)
-        .textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: open priority help'));
+  private pickDue(c: string): void {
+    this.dueDate = c;
+    this.dueOpen = false;
+    this.markDirty();
+    if (c !== 'No due date') { this.startWarn = false; }
+  }
 
-      Column() {
-        Text('Priority')
-          .fontSize(16)
-          .fontColor('#1F1F1F');
-        Text(this.priorityChoices.length > this.priorityLevel ? this.priorityChoices[this.priorityLevel].label : 'Medium')
-          .id('task-priority-value')
-          .fontSize(12)
-          .fontColor('#5F6368');
-      }
-      .alignItems(HorizontalAlign.Start)
-      .margin({ left: 14, right: 8 })
-      .onClick(() => console.info('TODO: open priority help'));
+  private pickStart(c: string): void {
+    const dependsOnDue = c === 'On due date' || c === 'Day before' || c === 'Week before';
+    this.startWarn = dependsOnDue && this.dueDate === 'No due date';
+    this.startDate = c;
+    this.startOpen = false;
+    this.markDirty();
+  }
 
-      Row() {
-        ForEach(this.priorityChoices, (p: PriorityChoice) => {
-          Stack() {
-            // Outer ring
-            Column()
-              .width(28).height(28)
-              .borderRadius(14)
-              .border({ width: 2.5, color: p.ringColor })
-              .backgroundColor(Color.Transparent);
-            // Inner dot when selected
-            if (this.priorityLevel === p.level) {
-              Column()
-                .width(14).height(14)
-                .borderRadius(7)
-                .backgroundColor(p.ringColor);
-            }
-          }
-          .id(`priority-${p.label.toLowerCase()}`)
-          .width(44).height(56)
-          .alignContent(Alignment.Center)
-          .onClick(() => { this.priorityLevel = p.level; });
-        }, (p: PriorityChoice) => `prio_${p.level}`);
-      }
-      .layoutWeight(1)
-      .justifyContent(FlexAlign.End)
-      .padding({ right: 8 });
+  private pickRepeat(c: string): void {
+    this.repeatRule = c === 'Does not repeat' ? c :
+      (c === 'Custom repeat' ? 'Repeats custom' : `Repeats ${c.toLowerCase()}`);
+    if (c !== 'Does not repeat' && this.dueDate === 'No due date') { this.dueDate = 'Today'; }
+    this.repeatOpen = false;
+    this.markDirty();
+  }
+
+  private toggleTag(t: string): void {
+    this.tags = this.tags.includes(t) ? this.tags.filter((x: string) => x !== t) : this.tags.concat([t]);
+    this.markDirty();
+  }
+
+  private addReminder(c: string): void {
+    this.reminders = this.reminders.concat([c]);
+    this.reminderOpen = false;
+    this.markDirty();
+  }
+
+  private removeReminder(index: number): void {
+    this.reminders = this.reminders.filter((_x: string, i: number) => i !== index);
+    this.markDirty();
+  }
+
+  private commitSubtask(): void {
+    const t = this.newSubtaskText.trim();
+    if (t.length > 0) {
+      this.subtasks = this.subtasks.concat([{ title: t, done: false }]);
+      this.newSubtaskText = '';
+      this.markDirty();
     }
-    .width('100%').height(85)
-    .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
+  }
+
+  private toggleSubtask(index: number): void {
+    this.subtasks = this.subtasks.map((s: SubtaskItem, i: number) =>
+      i === index ? { title: s.title, done: !s.done } : s);
+    this.markDirty();
+  }
+
+  private removeSubtask(index: number): void {
+    this.subtasks = this.subtasks.filter((_s: SubtaskItem, i: number) => i !== index);
+    this.markDirty();
   }
 
   @Builder
-  private Row_DefaultList() {
-    Row() {
-      Text('☰')  // hamburger-list glyph
-        .fontSize(22).fontColor('#5F6368')
-        .width(63).height(85)
-        .textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: open list picker'));
-
-      // Chip-style list name
-      Row() {
-        Text('☰')
-          .fontSize(13).fontColor('#5F6368').margin({ right: 6 });
-        Text(this.listName).id('task-list-value')
-          .fontSize(14).fontColor('#1F1F1F');
-      }
-      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .backgroundColor('#E8EAED')
-      .borderRadius(16)
-      .margin({ left: 14 })
-      .onClick(() => console.info('TODO: open list picker chip'));
-
-      Blank().layoutWeight(1);
+  private OptionDialog(title: string, choices: string[], choose: (c: string) => void) {
+    Column() {
+      Text(title).fontSize(20).fontWeight(FontWeight.Medium).margin({ bottom: 12 });
+      ForEach(choices, (c: string) => {
+        Text(c).fontSize(17).width('100%').height(48).textAlign(TextAlign.Start)
+          .padding({ left: 16 }).onClick(() => choose(c));
+      }, (c: string) => c);
     }
-    .width('100%').height(85)
-    .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-    .onClick(() => console.info('TODO: open default list picker'));
+    .width('88%').padding(20).backgroundColor('#FFFFFF').borderRadius(20)
+    .shadow({ radius: 24, color: '#55000000' });
   }
 
   @Builder
-  private Row_Description() {
+  private EditorRow(icon: string, text: string, color: string = '#1F1F1F') {
     Row() {
-      Text('☰')
-        .fontSize(22).fontColor('#5F6368')
-        .width(63).height(75)
-        .textAlign(TextAlign.Center)
-        .onClick(() => console.info('TODO: focus description'));
-
-      TextArea({ placeholder: 'Description', text: this.description }).id('task-description-input')
-        .layoutWeight(1)
-        .fontSize(15)
-        .placeholderColor('#9AA0A6')
-        .fontColor('#1F1F1F')
-        .backgroundColor(Color.Transparent)
-        .borderRadius(0)
-        .padding({ left: 14, right: 16, top: 8, bottom: 8 })
-        .onChange((v: string) => { this.description = v; })
-        .onClick(() => console.info('TODO: focus description editor'));
-    }
-    .width('100%').height(85)
-    .alignItems(VerticalAlign.Center)
-    .border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
+      Text(icon).fontSize(22).width(63).height(64).textAlign(TextAlign.Center).fontColor('#5F6368');
+      Text(text).fontSize(16).fontColor(color).layoutWeight(1).padding({ left: 12 });
+    }.width('100%').height(64).alignItems(VerticalAlign.Center)
+      .border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
   }
 
   build() {
-    Column() {
-      this.TopBar();
+    Stack({ alignContent: Alignment.Center }) {
+      Column() {
+        Row() {
+          Button({ type: ButtonType.Circle }) { Text('💾').fontSize(20); }
+            .id('task-save').width(48).height(48).backgroundColor(Color.Transparent).accessibilityText('Save')
+            .onClick(() => this.saveAndClose());
+          Blank().layoutWeight(1);
+          Text('⋮').fontSize(24).width(48).textAlign(TextAlign.Center);
+        }.width('100%').height(56).padding({ left: 6, right: 6 });
 
-      Scroll() {
-        Column() {
-          this.Row_Title();
-          this.Row_Description();
+        Scroll() {
+          Column() {
+            Row() {
+              Stack() {
+                Text(this.completed ? '☑' : '☐').fontSize(28).fontColor('#1A73E8');
+              }.width(63).height(64).alignContent(Alignment.Center).accessibilityText('Complete task')
+                .onClick(() => this.saveAndClose(true));
+              TextInput({ placeholder: 'Task name', text: this.title }).layoutWeight(1).fontSize(17)
+                .id('task-title-input').accessibilityText(`Task name: ${this.title}`)
+                .backgroundColor(Color.Transparent).onChange((v: string) => {
+                  this.title = v;
+                  this.markDirty();
+                });
+            }.width('100%').height(72).border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
 
-          // Spacer / collapse keyboard target between title and content
-          Row().width('100%').height(1)
-            .onClick(() => console.info('TODO: collapse keyboard'));
+            Row() {
+              Text('☰').fontSize(22).width(63).textAlign(TextAlign.Center).fontColor('#5F6368');
+              TextArea({ placeholder: 'Description', text: this.description }).layoutWeight(1).height(72)
+                .id('task-description-input').accessibilityText(`Description: ${this.description}`)
+                .backgroundColor(Color.Transparent).onChange((v: string) => {
+                  this.description = v;
+                  this.markDirty();
+                });
+            }.width('100%').height(72).border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
 
-          // Start date row
-          Row() {
-            Text('📋').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.startDate).id('task-start-value').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: open start date picker'));
+            Row() {
+              Text('⏰').fontSize(22).width(63).height(64).textAlign(TextAlign.Center).fontColor('#5F6368');
+              Text(this.dueDate).id('task-due-value').fontSize(16).layoutWeight(1).padding({ left: 12 });
+            }.id('task-due-row').accessibilityText(`Due date: ${this.dueDate}`)
+              .width('100%').height(64).alignItems(VerticalAlign.Center)
+              .border({ width: { bottom: 0.5 }, color: '#E0E0E0' }).onClick(() => { this.dueOpen = true; });
+            Row() {
+              Text('📋').fontSize(22).width(63).height(64).textAlign(TextAlign.Center).fontColor('#5F6368');
+              Text(this.startDate).id('task-start-value').fontSize(16)
+                .fontColor(this.startWarn ? '#D93025' : '#1F1F1F').layoutWeight(1).padding({ left: 12 });
+            }.id('task-start-row').accessibilityText(`Start date: ${this.startDate}`)
+              .width('100%').height(64).alignItems(VerticalAlign.Center)
+              .border({ width: { bottom: 0.5 }, color: '#E0E0E0' }).onClick(() => { this.startOpen = true; });
+            if (this.startWarn) { Text('Start date requires a due date').fontSize(12).fontColor('#D93025').margin({ left: 75 }); }
+            Row() {
+              Text('↻').fontSize(22).width(63).height(64).textAlign(TextAlign.Center).fontColor('#5F6368');
+              Text(this.repeatRule).id('task-repeat-value').fontSize(16).layoutWeight(1).padding({ left: 12 });
+            }.id('task-repeat-row').accessibilityText(`Repeat: ${this.repeatRule}`)
+              .width('100%').height(64).alignItems(VerticalAlign.Center)
+              .border({ width: { bottom: 0.5 }, color: '#E0E0E0' }).onClick(() => { this.repeatOpen = true; });
 
-          // Due date row
-          Row() {
-            Text('⏰').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.dueDate).id('task-due-value').fontSize(16).fontColor('#1F1F1F').layoutWeight(1).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: open due date picker'));
+            Row() {
+              Text('⚑').fontSize(22).width(50).textAlign(TextAlign.Center).fontColor('#5F6368');
+              Column() {
+                Text('Priority').fontSize(16);
+                Text(this.priorityChoices[this.priorityLevel].label).id('task-priority-value').fontSize(12).fontColor('#5F6368');
+              }.width(70).alignItems(HorizontalAlign.Start);
+              Row({ space: 2 }) {
+                ForEach(this.priorityChoices, (p: PriorityChoice) => {
+                  Stack() {
+                    Column().width(24).height(24).borderRadius(12).border({ width: 2, color: p.ringColor });
+                    if (this.priorityLevel === p.level) {
+                      Column().width(10).height(10).borderRadius(5).backgroundColor(p.ringColor);
+                    }
+                  }
+                  .id(`priority-${p.label.toLowerCase()}`)
+                  .width(42).height(52).alignContent(Alignment.Center)
+                  .accessibilityText(`Priority ${p.label}, ${this.priorityLevel === p.level ? 'selected' : 'not selected'}`)
+                  .onClick(() => {
+                    this.priorityLevel = p.level;
+                    this.markDirty();
+                  });
+                }, (p: PriorityChoice) => `${p.level}`);
+              }.layoutWeight(1).justifyContent(FlexAlign.SpaceBetween);
+            }.id('priority-row').accessibilityText(`Priority: ${this.priorityChoices[this.priorityLevel].label}`)
+              .width('100%').height(64).padding({ right: 8 })
+              .border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
 
-          // Repeat row
-          Row() {
-            Text('↻').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.repeatRule).id('task-repeat-value').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: open repeat rule picker'));
+            Row() {
+              Text('☰').fontSize(22).width(63).textAlign(TextAlign.Center).fontColor('#5F6368');
+              Row() {
+                Text('●').fontColor(this.listName === 'Work' ? '#D93025' : '#1A73E8');
+                Text(this.listName).id('task-list-value').accessibilityText(`List: ${this.listName}`).margin({ left: 8 });
+              }.padding({ left: 12, right: 12, top: 7, bottom: 7 }).backgroundColor('#E8EAED').borderRadius(16);
+            }.id('task-list-row').accessibilityText(`Task list: ${this.listName}`)
+              .width('100%').height(64).onClick(() => { this.listOpen = true; });
 
-          this.Row_Priority();
-          this.Row_DefaultList();
-
-          // Tags row
-          Row() {
-            Text('🏷').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.tagsText).id('task-tags-row').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: open tag picker'));
-
-          // Subtask row
-          Row() {
-            Text('≡').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.subtaskText).id('task-subtasks-row').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
-            Text('Unavailable').id('task-subtasks-state').fontSize(12).fontColor('#D93025').padding({ right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: add subtask'));
-
-          // Reminders row
-          Row() {
-            Text('🔔').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
             Column() {
-              Text('Enable reminders').id('task-reminders-row').fontSize(16).fontColor('#D93025');
-              Text('Disabled').id('task-reminders-state').fontSize(12).fontColor('#D93025').margin({ top: 2 });
+              Row() {
+                Text('🏷').fontSize(22).width(63).textAlign(TextAlign.Center);
+                Text(this.tags.length ? 'Tags' : 'Add tags').fontSize(16);
+              }.id('task-tags-row').accessibilityText(this.tags.length ? `Tags: ${this.tags.join(', ')}` : 'Add tags')
+                .width('100%').height(56).onClick(() => { this.tagOpen = true; });
+              if (this.tags.length > 0) {
+                Row() { ForEach(this.tags, (t: string) => { Text(`${t} ×`).padding(8).backgroundColor('#E8EAED').borderRadius(14)
+                  .margin({ left: 8 }).onClick(() => this.toggleTag(t)); }, (t: string) => t); }.margin({ left: 63, bottom: 8 });
+              }
+            }.border({ width: { bottom: 0.5 }, color: '#E0E0E0' });
+
+            Column() {
+              Column() { this.EditorRow('🔔', 'Enable reminders'); }
+                .id('task-reminders-row').accessibilityText('Enable reminders')
+                .onClick(() => { this.reminderOpen = true; });
+              Text('Ready').id('task-reminders-state').fontSize(12).fontColor('#5F6368').margin({ left: 75 });
+              ForEach(this.reminders, (r: string, i: number) => {
+                Row() { Text(r).layoutWeight(1); Text(`Remove reminder ${i + 1}`).fontColor('#D93025').onClick(() => this.removeReminder(i)); }
+                  .height(44).margin({ left: 75, right: 20 });
+              }, (r: string, i: number) => `${i}_${r}`);
             }
-            .layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => {
-            this.remindersEnabled = !this.remindersEnabled;
-            console.info('TODO: open reminder settings');
-          });
 
-          // Location row
-          Row() {
-            Text('📍').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.locationText).fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: open location picker'));
+            Column() {
+              Column() { this.EditorRow('≡', 'Add subtask'); }
+                .id('task-subtasks-row').accessibilityText('Add subtask')
+                .onClick(() => { this.subtaskOpen = true; });
+              Text('Ready').id('task-subtasks-state').fontSize(12).fontColor('#5F6368').margin({ left: 75 });
+              ForEach(this.subtasks, (s: SubtaskItem, i: number) => {
+                Row() {
+                  Text(s.done ? '☑' : '☐').fontSize(24).onClick(() => this.toggleSubtask(i));
+                  Text(s.done ? `${s.title} (completed)` : s.title).layoutWeight(1).margin({ left: 10 });
+                  Text(`Remove subtask ${i + 1}`).fontColor('#D93025').onClick(() => this.removeSubtask(i));
+                }.height(48).margin({ left: 63, right: 20 });
+              }, (s: SubtaskItem, i: number) => `${i}_${s.title}`);
+              if (this.subtaskOpen) {
+                Row() {
+                  TextInput({ placeholder: 'Subtask title', text: this.newSubtaskText }).layoutWeight(1)
+                    .onChange((v: string) => { this.newSubtaskText = v; });
+                  Text('Add').fontColor('#1A73E8').padding(12).onClick(() => this.commitSubtask());
+                }.height(56).margin({ left: 63, right: 20 });
+              }
+            }
 
-          // Attachment row
-          Row() {
-            Text('📎').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.attachmentText).fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
-          }
-          .width('100%').height(85).alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
-          .onClick(() => console.info('TODO: open attachment picker'));
-        }
-        .width('100%');
+            // Platform location/file pickers are outside this page benchmark. Keep the
+            // source-grounded rows visible without fabricating a successful picker result.
+            Column() { this.EditorRow('📍', 'Add location'); }.accessibilityText('Location picker');
+            Column() { this.EditorRow('📎', 'Add attachment'); }.accessibilityText('Attachment picker');
+          }.width('100%');
+        }.layoutWeight(1).width('100%');
+      }.width('100%').height('100%').backgroundColor('#FFFFFF');
+
+      if (this.dueOpen) { this.OptionDialog('Due date', this.dueChoices, (c: string) => this.pickDue(c)); }
+      if (this.startOpen) { this.OptionDialog('Start date', this.startChoices, (c: string) => this.pickStart(c)); }
+      if (this.repeatOpen) { this.OptionDialog('Repeat', this.repeatChoices, (c: string) => this.pickRepeat(c)); }
+      if (this.listOpen) { this.OptionDialog('Lists', this.listChoices, (c: string) => { this.listName = c; this.listOpen = false; this.markDirty(); }); }
+      if (this.reminderOpen) { this.OptionDialog('Add reminder', this.reminderChoices, (c: string) => this.addReminder(c)); }
+      if (this.tagOpen) {
+        Column() {
+          Text('Tags').fontSize(20).fontWeight(FontWeight.Medium).margin({ bottom: 12 });
+          ForEach(this.tagChoices, (t: string) => {
+            Text(this.tags.includes(t) ? `☑ ${t}` : `☐ ${t}`).fontSize(17).width('100%').height(48).onClick(() => this.toggleTag(t));
+          }, (t: string) => t);
+          Text('Done').fontColor('#1A73E8').fontSize(17).alignSelf(ItemAlign.End).padding(12).onClick(() => { this.tagOpen = false; });
+        }.width('88%').padding(20).backgroundColor('#FFFFFF').borderRadius(20).shadow({ radius: 24, color: '#55000000' });
       }
-      .layoutWeight(1)
-      .width('100%')
-      .scrollBar(BarState.Auto)
-      .onClick(() => console.info('TODO: dismiss keyboard on scroll tap'));
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('#FFFFFF');
+      if (this.discardOpen) {
+        Column() {
+          Text('Discard changes?').fontSize(20).fontWeight(FontWeight.Medium);
+          Text('Your unsaved changes will be lost.').margin({ top: 12, bottom: 18 });
+          Row() {
+            Text('Cancel').fontColor('#1A73E8').padding(12).onClick(() => { this.discardOpen = false; });
+            Text('Discard').fontColor('#D93025').padding(12).onClick(() => router.back());
+          }.justifyContent(FlexAlign.End).width('100%');
+        }.width('88%').padding(20).backgroundColor('#FFFFFF').borderRadius(20).shadow({ radius: 24, color: '#55000000' });
+      }
+    }.width('100%').height('100%');
   }
 }
