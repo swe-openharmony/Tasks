@@ -71,7 +71,7 @@ struct TaskEditorPage {
       }
       .width(44).height(44)
       .backgroundColor(Color.Transparent)
-      .accessibilityText('Save')
+      .id('task-save').accessibilityText('Save')
       .margin({ left: 8 })
       .onClick(() => this.onSaveClick());
 
@@ -113,7 +113,7 @@ struct TaskEditorPage {
         console.info('TODO: toggle task completion');
       });
 
-      TextInput({ placeholder: 'Task name', text: this.title })
+      TextInput({ placeholder: 'Task name', text: this.title }).id('task-title-input')
         .layoutWeight(1)
         .fontSize(17)
         .placeholderColor('#9AA0A6')
@@ -190,6 +190,7 @@ struct TaskEditorPage {
                 .backgroundColor(p.ringColor);
             }
           }
+          .id(`priority-${p.label.toLowerCase()}`)
           .width(56).height(56)
           .alignContent(Alignment.Center)
           .onClick(() => { this.priorityLevel = p.level; });
@@ -217,7 +218,7 @@ struct TaskEditorPage {
       Row() {
         Text('☰')
           .fontSize(13).fontColor('#5F6368').margin({ right: 6 });
-        Text(this.listName)
+        Text(this.listName).id('task-list-value')
           .fontSize(14).fontColor('#1F1F1F');
       }
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
@@ -243,7 +244,7 @@ struct TaskEditorPage {
         .textAlign(TextAlign.Center)
         .onClick(() => console.info('TODO: focus description'));
 
-      TextArea({ placeholder: 'Description', text: this.description })
+      TextArea({ placeholder: 'Description', text: this.description }).id('task-description-input')
         .layoutWeight(1)
         .fontSize(15)
         .placeholderColor('#9AA0A6')
@@ -274,7 +275,7 @@ struct TaskEditorPage {
           // Start date row
           Row() {
             Text('📋').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.startDate).fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
+            Text(this.startDate).id('task-start-value').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
           }
           .width('100%').height(85).alignItems(VerticalAlign.Center)
           .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
@@ -283,7 +284,7 @@ struct TaskEditorPage {
           // Due date row
           Row() {
             Text('⏰').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.dueDate).fontSize(16).fontColor('#1F1F1F').layoutWeight(1).padding({ left: 14, right: 16 });
+            Text(this.dueDate).id('task-due-value').fontSize(16).fontColor('#1F1F1F').layoutWeight(1).padding({ left: 14, right: 16 });
           }
           .width('100%').height(85).alignItems(VerticalAlign.Center)
           .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
@@ -292,7 +293,7 @@ struct TaskEditorPage {
           // Repeat row
           Row() {
             Text('↻').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.repeatRule).fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
+            Text(this.repeatRule).id('task-repeat-value').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
           }
           .width('100%').height(85).alignItems(VerticalAlign.Center)
           .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
@@ -304,7 +305,7 @@ struct TaskEditorPage {
           // Tags row
           Row() {
             Text('🏷').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.tagsText).fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
+            Text(this.tagsText).id('task-tags-row').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
           }
           .width('100%').height(85).alignItems(VerticalAlign.Center)
           .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
@@ -313,7 +314,7 @@ struct TaskEditorPage {
           // Subtask row
           Row() {
             Text('≡').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
-            Text(this.subtaskText).fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
+            Text(this.subtaskText).id('task-subtasks-row').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
           }
           .width('100%').height(85).alignItems(VerticalAlign.Center)
           .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
@@ -323,7 +324,7 @@ struct TaskEditorPage {
           Row() {
             Text('🔔').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
             Column() {
-              Text('Enable reminders').fontSize(16).fontColor('#D93025');
+              Text('Enable reminders').id('task-reminders-row').fontSize(16).fontColor('#D93025');
               Text('Reminders are disabled in Android Settings').fontSize(12).fontColor('#D93025').margin({ top: 2 });
             }
             .layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ left: 14, right: 16 });
