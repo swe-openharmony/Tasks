@@ -2,7 +2,7 @@
   "priorityChoices": [
     { "level": 0, "ringColor": "#9AA0A6", "label": "None"    },
     { "level": 1, "ringColor": "#1A73E8", "label": "Low"     },
-    { "level": 2, "ringColor": "#F9AB00", "label": "High"    },
-    { "level": 3, "ringColor": "#D93025", "label": "Highest" }
+    { "level": 2, "ringColor": "#F9AB00", "label": "Medium"  },
+    { "level": 3, "ringColor": "#D93025", "label": "High"    }
   ]
 }

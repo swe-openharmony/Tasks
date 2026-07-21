@@ -167,11 +167,18 @@ struct TaskEditorPage {
         .textAlign(TextAlign.Center)
         .onClick(() => console.info('TODO: open priority help'));
 
-      Text('Priority')
-        .fontSize(16)
-        .fontColor('#1F1F1F')
-        .margin({ left: 14, right: 8 })
-        .onClick(() => console.info('TODO: open priority help'));
+      Column() {
+        Text('Priority')
+          .fontSize(16)
+          .fontColor('#1F1F1F');
+        Text(this.priorityChoices.length > this.priorityLevel ? this.priorityChoices[this.priorityLevel].label : 'Medium')
+          .id('task-priority-value')
+          .fontSize(12)
+          .fontColor('#5F6368');
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: 14, right: 8 })
+      .onClick(() => console.info('TODO: open priority help'));
 
       Row() {
         ForEach(this.priorityChoices, (p: PriorityChoice) => {
@@ -191,7 +198,7 @@ struct TaskEditorPage {
             }
           }
           .id(`priority-${p.label.toLowerCase()}`)
-          .width(56).height(56)
+          .width(44).height(56)
           .alignContent(Alignment.Center)
           .onClick(() => { this.priorityLevel = p.level; });
         }, (p: PriorityChoice) => `prio_${p.level}`);
@@ -267,6 +274,7 @@ struct TaskEditorPage {
       Scroll() {
         Column() {
           this.Row_Title();
+          this.Row_Description();
 
           // Spacer / collapse keyboard target between title and content
           Row().width('100%').height(1)
@@ -315,6 +323,7 @@ struct TaskEditorPage {
           Row() {
             Text('≡').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
             Text(this.subtaskText).id('task-subtasks-row').fontSize(16).fontColor('#5F6368').layoutWeight(1).padding({ left: 14, right: 16 });
+            Text('Unavailable').id('task-subtasks-state').fontSize(12).fontColor('#D93025').padding({ right: 16 });
           }
           .width('100%').height(85).alignItems(VerticalAlign.Center)
           .border({ width: { bottom: 0.5 }, color: '#E0E0E0' })
@@ -325,7 +334,7 @@ struct TaskEditorPage {
             Text('🔔').fontSize(22).fontColor('#5F6368').width(63).height(75).textAlign(TextAlign.Center);
             Column() {
               Text('Enable reminders').id('task-reminders-row').fontSize(16).fontColor('#D93025');
-              Text('Reminders are disabled in Android Settings').fontSize(12).fontColor('#D93025').margin({ top: 2 });
+              Text('Disabled').id('task-reminders-state').fontSize(12).fontColor('#D93025').margin({ top: 2 });
             }
             .layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ left: 14, right: 16 });
           }
@@ -335,8 +344,6 @@ struct TaskEditorPage {
             this.remindersEnabled = !this.remindersEnabled;
             console.info('TODO: open reminder settings');
           });
-
-          this.Row_Description();
 
           // Location row
           Row() {
